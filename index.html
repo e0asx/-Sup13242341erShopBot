@@ -71,7 +71,128 @@ function createSprites(){
  }
 }
 
+
 function createRose(){
+ const pts=[];
+
+ // ОБЪЁМНЫЕ МНОГОСЛОЙНЫЕ ЛЕПЕСТКИ
+ for(let layer=0;layer<11;layer++){
+  const count=13+layer*2;
+  const base=8+layer*9;
+  const length=65+layer*8;
+  const rotation=layer*.29;
+
+  for(let n=0;n<count;n++){
+   const angle=n/count*Math.PI*2+rotation;
+   const width=rand(.65,1.2);
+
+   for(let j=0;j<260;j++){
+    const u=Math.random();
+    const v=rand(-1,1);
+
+    const spread=width*Math.sin(Math.PI*u);
+    const a=angle+v*spread*.78;
+
+    const wave=
+      Math.sin(a*4+n*.7)*.075+
+      Math.cos(a*9+layer)*.035+
+      Math.sin(u*18+layer)*.025;
+
+    const r=(base+u*length)*(1+wave);
+    const curl=Math.sin(u*Math.PI)*v*13;
+
+    const x=Math.cos(a)*r-Math.sin(a)*curl;
+    const y=Math.sin(a)*r*.76+Math.cos(a)*curl;
+
+    pts.push({x,y});
+   }
+  }
+ }
+
+ // ВНУТРЕННИЕ ЗАКРУЧЕННЫЕ ЛЕПЕСТКИ
+ for(let i=0;i<5000;i++){
+  const a=rand(0,Math.PI*2);
+  const u=Math.random();
+  const r=rand(5,85);
+
+  const spiral=a+u*2.8;
+  const edge=1+Math.sin(a*7)*.08;
+
+  pts.push({
+   x:Math.cos(spiral)*r*edge,
+   y:Math.sin(spiral)*r*.72*edge
+  });
+ }
+
+ // ТЕКСТУРА И НЕРОВНЫЕ КРАЯ
+ for(let i=0;i<6500;i++){
+  const a=rand(0,Math.PI*2);
+  const r=rand(35,155);
+  const distortion=
+   1+
+   Math.sin(a*5)*.11+
+   Math.cos(a*11)*.035;
+
+  pts.push({
+   x:Math.cos(a)*r*distortion,
+   y:Math.sin(a)*r*.76*distortion
+  });
+ }
+
+ // ТЁМНЫЕ ПРОМЕЖУТКИ И МЕЛКИЕ ВНЕШНИЕ ЧАСТИЦЫ
+ for(let i=0;i<2200;i++){
+  const a=rand(0,Math.PI*2);
+  const r=rand(125,185);
+
+  pts.push({
+   x:Math.cos(a)*r,
+   y:Math.sin(a)*r*.73
+  });
+ }
+
+ // СТЕБЕЛЬ
+ for(let i=0;i<1800;i++){
+  const t=Math.random();
+  const y=95+t*245;
+  const center=Math.sin(t*2.8)*12;
+
+  pts.push({
+   x:center+rand(-3,3),
+   y:y+rand(-1.5,1.5)
+  });
+ }
+
+ // ДВА ЕСТЕСТВЕННЫХ ЛИСТА
+ for(const side of [-1,1]){
+  for(let i=0;i<1300;i++){
+   const t=Math.random();
+   const v=rand(-1,1);
+   const width=Math.sin(Math.PI*t)*29;
+
+   const x=side*(8+105*t)+
+           Math.cos(t*Math.PI)*width*.35+
+           v*width*.35;
+
+   const y=175-65*t-
+           width*v*.85;
+
+   pts.push({x,y});
+  }
+
+  // Центральная жилка листа
+  for(let i=0;i<180;i++){
+   const t=Math.random();
+
+   pts.push({
+    x:side*(8+105*t),
+    y:175-65*t
+   });
+  }
+ }
+
+ return pts;
+}
+
  const pts=[];
 
  // МНОГОСЛОЙНЫЕ ЛЕПЕСТКИ
