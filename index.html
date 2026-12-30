@@ -14,7 +14,7 @@ canvas{display:block;width:100%;height:100%}
 <body>
 <canvas id="screen"></canvas>
 <script>
-(() => {
+(()=>{
 "use strict";
 
 const TOTAL=10000;
@@ -24,12 +24,11 @@ const ctx=canvas.getContext("2d",{alpha:false});
 const buffer=document.createElement("canvas");
 const bctx=buffer.getContext("2d");
 
-let W=0,H=0,CX=0,CY=0,S=1;
+let W,H,CX,CY,S;
 let particles=[];
 let sprites={};
 let start=performance.now();
 let last=0;
-let cached=false;
 
 const rand=(a,b)=>a+Math.random()*(b-a);
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -37,22 +36,23 @@ const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 
 function resize(){
  const dpr=Math.min(devicePixelRatio||1,1.5);
- W=innerWidth;H=innerHeight;
+ W=innerWidth;
+ H=innerHeight;
  canvas.width=Math.round(W*dpr);
  canvas.height=Math.round(H*dpr);
  ctx.setTransform(dpr,0,0,dpr,0,0);
- CX=W/2;CY=H/2;
+ CX=W/2;
+ CY=H/2;
  S=Math.min(W/850,H/850);
- cached=false;
  if(particles.length)makeCache();
 }
-
 addEventListener("resize",resize);
 
 function createSprites(){
  for(const ch of CHARS){
   const c=document.createElement("canvas");
-  c.width=16;c.height=16;
+  c.width=16;
+  c.height=16;
   const g=c.getContext("2d");
   g.fillStyle="#fff";
   g.font="12px monospace";
@@ -66,7 +66,7 @@ function createSprites(){
 function createRose(){
  const pts=[];
 
- // Многослойные изогнутые лепестки
+ // Многослойные лепестки
  for(let layer=0;layer<7;layer++){
   const count=12+layer*2;
   const base=20+layer*15;
@@ -94,7 +94,7 @@ function createRose(){
   }
  }
 
- // Спиральная сердцевина
+ // Закрученная сердцевина
  for(let i=0;i<1900;i++){
   const t=Math.random()*Math.PI*7;
   const r=3+Math.random()*39;
@@ -127,13 +127,16 @@ function createRose(){
    });
   }
  }
+
  return pts;
 }
 
 function createText(){
  const c=document.createElement("canvas");
- c.width=1000;c.height=360;
+ c.width=1000;
+ c.height=360;
  const g=c.getContext("2d");
+
  g.fillStyle="#fff";
  g.textAlign="center";
  g.textBaseline="middle";
@@ -153,30 +156,10 @@ function createText(){
  return pts;
 }
 
-function init(){
- const rose=createRose();
- const text=createText();
-
- for(let i=0;i<TOTAL;i++){
-  const f=rose[i%rose.length];
-  const d=text[Math.floor(Math.random()*text.length)];
-
-  particles.push({
-   x:rand(-W,W),y:rand(-H,H),
-   fx:f.x,fy:f.y-25,
-   dx:d.x,dy:d.y,
-   ch:CHARS[Math.floor(Math.random()*CHARS.length)],
-   alpha:rand(.6,1),
-   phase:rand(0,Math.PI*2),
-   speed:rand(.5,1.5)
-  });
- }
- makeCache();
-}
-
 function makeCache(){
  buffer.width=Math.max(1,Math.floor(W));
  buffer.height=Math.max(1,Math.floor(H));
+
  bctx.clearRect(0,0,W,H);
  bctx.save();
  bctx.translate(CX,CY);
@@ -189,27 +172,52 @@ function makeCache(){
 
  bctx.restore();
  bctx.globalAlpha=1;
- cached=true;
 }
 
-function drawParticles(progress,scatter,textProgress,elapsed){
+function init(){
+ const rose=createRose();
+ const text=createText();
+
+ for(let i=0;i<TOTAL;i++){
+  // Важно: используем всю форму розы,
+  // включая стебель и листья
+  const f=rose[Math.floor(Math.random()*rose.length)];
+  const d=text[Math.floor(Math.random()*text.length)];
+
+  const angle=rand(0,Math.PI*2);
+  const distance=rand(100,Math.max(W,H));
+
+  particles.push({
+   x:Math.cos(angle)*distance,
+   y:Math.sin(angle)*distance,
+   fx:f.x,
+   fy:f.y-25,
+   dx:d.x,
+   dy:d.y,
+   ch:CHARS[Math.floor(Math.random()*CHARS.length)],
+   alpha:rand(.6,1),
+
+   // Смещение рассыпания рассчитывается один раз
+   scatterX:rand(-180,180),
+   scatterY:rand(-180,180)
+  });
+ }
+
+ makeCache();
+}
+
+function drawParticles(progress,scatter,textProgress){
  ctx.save();
  ctx.translate(CX,CY);
  ctx.scale(S,S);
 
- const sxBase=scatter*160;
- const syBase=scatter*160;
  const move=.035+progress*.13;
 
  for(let i=0;i<TOTAL;i++){
   const p=particles[i];
-  let tx=p.fx;
-  let ty=p.fy;
 
-  if(scatter>0){
-   tx+=Math.sin(p.phase+elapsed*2)*sxBase;
-   ty+=Math.cos(p.phase*1.3+elapsed*1.7)*syBase;
-  }
+  let tx=p.fx+p.scatterX*scatter;
+  let ty=p.fy+p.scatterY*scatter;
 
   if(textProgress>0){
    tx+=(p.dx-tx)*textProgress;
@@ -229,10 +237,13 @@ function drawParticles(progress,scatter,textProgress,elapsed){
 
 function frame(now){
  requestAnimationFrame(frame);
+
+ // Максимум 40 FPS для снижения нагрузки
  if(now-last<25)return;
  last=now;
 
  const elapsed=(now-start)/1000;
+
  ctx.fillStyle="#000";
  ctx.fillRect(0,0,W,H);
 
@@ -242,18 +253,19 @@ function frame(now){
  const textProgress=ease((elapsed-10.5)/4);
 
  if(elapsed<4.5){
-  drawParticles(assemble,0,0,elapsed);
+  drawParticles(assemble,0,0);
  }
- else if(elapsed<9.2 && cached){
+ else if(elapsed<9.2){
+  // Буфер уже содержит масштабированную розу.
+  // Повторно масштабировать его нельзя.
   ctx.save();
   ctx.translate(CX,CY);
   ctx.rotate(spin*Math.PI*2);
-  ctx.scale(S,S);
   ctx.drawImage(buffer,-CX,-CY);
   ctx.restore();
  }
  else{
-  drawParticles(1,scatter,textProgress,elapsed);
+  drawParticles(1,scatter,textProgress);
  }
 }
 
